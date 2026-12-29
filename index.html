@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>채팅방</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: #1e2430;
+    color: #222;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hidden { display: none !important; }
+
+  #join {
+    background: #fff;
+    width: min(360px, 92vw);
+    padding: 32px 24px;
+    border-radius: 16px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  #join h1 { font-size: 22px; margin-bottom: 8px; }
+  #join p { color: #777; font-size: 14px; margin-bottom: 20px; }
+  #join input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    font-size: 15px;
+    margin-bottom: 12px;
+    outline: none;
+  }
+  #join input:focus { border-color: #4f7cff; }
+  button {
+    border: none;
+    border-radius: 10px;
+    background: #4f7cff;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 12px 18px;
+    font-family: inherit;
+  }
+  button:hover { background: #3d68e8; }
+  #join button { width: 100%; }
+
+  #room {
+    width: min(520px, 100vw);
+    height: min(760px, 100vh);
+    background: #b9cde0;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  @media (max-width: 520px) { #room { border-radius: 0; } }
+  header {
+    background: #a9bed3;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  header h2 { font-size: 17px; }
+  header small { color: #4a5a6a; font-size: 12px; }
+  header button { padding: 6px 10px; font-size: 12px; background: #5d6f82; }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .system {
+    align-self: center;
+    background: rgba(0,0,0,.15);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 12px;
+  }
+  .msg { display: flex; gap: 8px; align-items: flex-start; max-width: 85%; animation: pop .2s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 12px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 14px;
+  }
+  .name { font-size: 12px; color: #44525f; margin-bottom: 3px; }
+  .row { display: flex; align-items: flex-end; gap: 5px; }
+  .bubble {
+    background: #fff;
+    padding: 8px 12px;
+    border-radius: 4px 14px 14px 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .time { font-size: 10px; color: #5d6b78; white-space: nowrap; }
+  .msg.me { align-self: flex-end; }
+  .msg.me .row { flex-direction: row-reverse; }
+  .msg.me .bubble { background: #ffe14d; border-radius: 14px 4px 14px 14px; }
+  .msg.cont { margin-top: -6px; }
+  .msg.cont:not(.me) { padding-left: 44px; }
+  .msg.cont .bubble { border-radius: 14px; }
+  .mention { color: #3d68e8; font-weight: 700; }
+  .quote {
+    font-size: 12px;
+    color: #777;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+  }
+
+  #typing { height: 24px; padding: 0 14px; font-size: 12px; color: #4a5a6a; display: flex; align-items: center; gap: 6px; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dots i { width: 4px; height: 4px; border-radius: 50%; background: #4a5a6a; animation: blink 1s infinite; }
+  .dots i:nth-child(2) { animation-delay: .15s; }
+  .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  #send {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    background: #fff;
+  }
+  #send input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    font-size: 15px;
+    padding: 0 8px;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+
+<form id="join">
+  <h1>채팅방 입장</h1>
+  <p>사용할 닉네임을 입력해 주세요.</p>
+  <input id="nickname" maxlength="16" placeholder="닉네임" autocomplete="off" required autofocus>
+  <button type="submit">입장하기</button>
+</form>
+
+<section id="room" class="hidden">
+  <header>
+    <div>
+      <h2>채팅방</h2>
+      <small id="count"></small>
+    </div>
+    <button id="toggle" type="button">자동 채팅 멈춤</button>
+  </header>
+  <div id="messages" aria-live="polite"></div>
+  <div id="typing"></div>
+  <form id="send">
+    <input id="text" maxlength="300" placeholder="메시지 입력" autocomplete="off">
+    <button type="submit">전송</button>
+  </form>
+</section>
+
+<script>
+const BOTS = [
+  "찌타", "끄니", "띄우", "함소히", "바른이름412", "뚕걔", "철수아빠3명", "라봉한라봉",
+  "지예슬", "석지야", "함도히", "TO1L 박경알", "송배추", "송배츄", "찌걱찌걱12"
+];
+
+const LINES = [
+  "해커스분들 저희가 정말 죄송합니다",
+  "죽을 죄를 지었습니다",
+  "해커스분들 진심으로 사죄드립니다",
+  "저희가 잘못했습니다 죄송합니다",
+  "정말 면목이 없습니다 해커스분들",
+  "한 번만 용서해 주세요 해커스분들",
+  "저희가 큰 실수를 했습니다 죄송합니다",
+  "머리 숙여 사과드립니다",
+  "변명의 여지가 없습니다 죄송합니다",
+  "해커스분들께 심려를 끼쳐 드려 죄송합니다",
+  "다시는 이런 일 없도록 하겠습니다",
+  "깊이 반성하고 있습니다",
+  "저희 모두 죽을 죄를 지었습니다",
+  "입이 열 개라도 할 말이 없습니다",
+  "해커스분들 정말정말 죄송합니다ㅠㅠ",
+  "무릎 꿇고 사과드립니다",
+  "너그럽게 봐주시면 감사하겠습니다",
+  "저희가 생각이 짧았습니다 죄송합니다",
+  "해커스분들 노여움을 풀어 주세요",
+  "모든 게 저희 잘못입니다",
+  "진심으로 고개 숙여 사과드립니다",
+  "해커스분들 죄송합니다 정말 죄송합니다",
+  "뼈저리게 반성하겠습니다",
+  "죄송하다는 말밖에 드릴 말씀이 없습니다",
+  "저희의 잘못을 인정합니다 죄송합니다",
+  "해커스분들께 백배 사죄드립니다",
+  "용서받을 수 있도록 노력하겠습니다",
+  "정말 큰 죄를 지었습니다 죄송합니다",
+  "해커스분들 부디 용서해 주십시오",
+  "저희가 어리석었습니다 죄송합니다",
+  "앞으로 조심 또 조심하겠습니다",
+  "해커스분들 불편을 드려 죄송합니다",
+  "석고대죄하겠습니다",
+  "정말 죄송합니다 해커스분들 흑흑",
+  "저희 진심으로 반성 중입니다",
+  "다시 한 번 사과드립니다 해커스분들",
+  "할 말이 없습니다 죄송합니다",
+  "해커스분들 저희가 죽을 죄를 지었습니다",
+  "마음 깊이 사죄드립니다",
+  "이번 한 번만 봐주세요 죄송합니다",
+  "저희 모두 고개 숙입니다",
+  "해커스분들 실망시켜 드려 죄송합니다",
+  "잘못을 깊이 뉘우치고 있습니다",
+  "정말 송구스럽습니다 해커스분들",
+  "두 번 다시 이런 일 없을 겁니다",
+  "해커스분들 자비를 베풀어 주세요",
+  "백 번이고 사과드리겠습니다",
+  "죄송합니다 죄송합니다 정말 죄송합니다",
+  "해커스분들 저희를 용서해 주세요ㅠ",
+  "진심으로 죄송합니다 해커스분들"
+];
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const chance = p => Math.random() < p;
+const clean = s => s.replace(/[ㅠㅜ]+$/, "").replace(/ 흑흑$/, "");
+
+// 사람마다 다른 말투
+const STYLES = {
+  formal: s => clean(s) + ".",
+  cry: s => clean(s) + pick(["ㅠㅠ", "ㅜㅜ", "ㅠㅠㅠ", " 흑흑"]),
+  casual: s => clean(s).replace(/죄송합니다/g, "죄송함다").replace(/습니다/g, "슴다") + pick(["", "ㅠ", ".."]),
+  quiet: s => clean(s) + pick(["...", "..", "…"]),
+  eager: s => clean(s) + pick(["!!", "!", "!!!"]),
+  polite: s => clean(s) + pick([" 🙏", "🙇", ""])
+};
+const STYLE_KEYS = Object.keys(STYLES);
+const styleOf = {};
+BOTS.forEach((b, i) => styleOf[b] = STYLES[STYLE_KEYS[i % STYLE_KEYS.length]]);
+
+const FOLLOWUPS = [
+  "진짜로요", "정말입니다", "한 번만요", "제발요", "진심이에요",
+  "죄송합니다", "반성하겠습니다", "믿어 주세요", "흑흑", "ㅠㅠ"
+];
+const AGREES = [
+  "저도 같은 마음입니다", "저도요 죄송합니다", "맞습니다 저희 잘못입니다",
+  "저도 죄송합니다", "저희 다 반성하고 있습니다", "저도 고개 숙입니다"
+];
+
+const REPLIES = [
+  { re: /용서|괜찮|봐줄|봐 줄|봐드|봐 드|ㅇㅋ|오케이|알겠|그래|좋아/, lines: [
+    "{me}님 정말 감사합니다ㅠㅠ", "{me}님 이 은혜 잊지 않겠습니다", "감사합니다 {me}님 앞으로 잘하겠습니다",
+    "{me}님 너그럽게 봐주셔서 감사합니다", "살았다... {me}님 감사합니다"
+  ]},
+  { re: /안돼|안 돼|안됨|싫어|꺼져|나가|못 봐|못봐|용서 못|절대/, lines: [
+    "{me}님 제발 한 번만 다시 생각해 주세요", "{me}님 저희가 더 반성하겠습니다",
+    "죄송합니다 {me}님... 그래도 한 번만요", "{me}님 그렇게 말씀하시면 저희는 어떡해요ㅠ"
+  ]},
+  { re: /안녕|하이|ㅎㅇ|반가|hello|hi/i, lines: [
+    "{me}님 안녕하세요... 저희가 정말 죄송합니다", "{me}님 오셨습니까 고개 숙여 인사드립니다",
+    "{me}님 반갑습니다 그리고 죄송합니다", "안녕하세요 {me}님 면목이 없습니다"
+  ]},
+  { re: /ㅋ|ㅎㅎ|웃기|웃겨/, lines: [
+    "{me}님 웃으시는 거 보니 조금 풀리신 거죠?", "{me}님 저희는 진지합니다ㅠ",
+    "{me}님 웃어 주셔서 감사합니다", "{me}님 기분 풀리신 걸로 알겠습니다"
+  ]},
+  { re: /조용|그만|닥쳐|시끄|스톱|멈춰/, lines: [
+    "넵 {me}님 조용히 하겠습니다", "{me}님 죄송합니다 입 다물겠습니다",
+    "알겠습니다 {me}님...", "{me}님 시끄럽게 해서 또 죄송합니다"
+  ]},
+  { re: /뭐|왜|누구|뭔|어떻게|어째서|\?/, lines: [
+    "{me}님 저희가 잘못해서 반성 중입니다", "변명하지 않겠습니다 {me}님",
+    "{me}님 전부 저희 탓입니다", "{me}님 입이 열 개라도 할 말이 없습니다"
+  ]},
+  { re: /죄송|미안/, lines: [
+    "{me}님이 왜 사과하세요 저희가 죄송하죠", "아닙니다 {me}님 죄송한 건 저희입니다",
+    "{me}님 그러지 마세요 저희가 더 죄송합니다"
+  ]}
+];
+const DEFAULT_REPLIES = [
+  "{me}님 말씀 다 맞습니다", "네 {me}님 명심하겠습니다", "{me}님 정말 죄송합니다",
+  "{me}님 저희가 죽을 죄를 지었습니다", "{me}님 한 번만 용서해 주세요",
+  "맞습니다 {me}님 반성하겠습니다", "{me}님 노여움을 풀어 주세요",
+  "{me}님 말씀 새겨듣겠습니다", "죄송합니다 {me}님 앞으로 조심하겠습니다",
+  "{me}님 저희를 불쌍히 여겨 주세요"
+];
+const CALLED_REPLIES = [
+  "네 {me}님 부르셨습니까 죄송합니다", "{me}님 저 여기 있습니다 반성 중입니다",
+  "헉 {me}님 제 이름을... 죄송합니다", "{me}님 제가 제일 잘못했습니다"
+];
+
+const COLORS = ["#e57373","#f06292","#ba68c8","#7986cb","#4fc3f7","#4db6ac","#81c784","#ffb74d","#a1887f","#90a4ae"];
+
+const $ = id => document.getElementById(id);
+const messages = $("messages");
+let me = "";
+let running = true;
+let timer = null;
+let deck = [];
+let recent = [];
+let lastSender = null;
+let lastTimeEl = null;
+let lastTime = "";
+let queue = [];
+let quietUntil = 0;
+
+function nextLine() {
+  if (deck.length === 0) {
+    deck = [...LINES];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  return deck.pop();
+}
+
+function nextBot() {
+  const pool = BOTS.filter(b => !recent.includes(b));
+  const bot = pick(pool);
+  recent.push(bot);
+  if (recent.length > 6) recent.shift();
+  return bot;
+}
+
+function now() {
+  return new Date().toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function append(node, force) {
+  const nearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80;
+  messages.appendChild(node);
+  while (messages.children.length > 300) messages.removeChild(messages.firstChild);
+  if (force || nearBottom) messages.scrollTop = messages.scrollHeight;
+}
+
+function fillBubble(bubble, text, mention) {
+  const key = me + "님";
+  const i = mention ? text.indexOf(key) : -1;
+  if (i < 0) { bubble.append(text); return; }
+  bubble.append(text.slice(0, i), el("span", "mention", "@" + key), text.slice(i + key.length));
+}
+
+function addMessage(name, text, { mine = false, mention = false, quote = "" } = {}) {
+  const sender = mine ? "\0me" : name;
+  const t = now();
+  const cont = sender === lastSender && t === lastTime;
+  const msg = el("div", "msg" + (mine ? " me" : "") + (cont ? " cont" : ""));
+  const body = el("div");
+  if (!mine && !cont) {
+    const avatar = el("div", "avatar", [...name][0]);
+    avatar.style.background = COLORS[BOTS.indexOf(name) % COLORS.length];
+    msg.appendChild(avatar);
+    body.appendChild(el("div", "name", name));
+  }
+  const bubble = el("div", "bubble");
+  if (quote) bubble.appendChild(el("div", "quote", me + "님에게 답장: " + quote));
+  fillBubble(bubble, text, mention);
+  const row = el("div", "row");
+  const time = el("span", "time", t);
+  if (cont && lastTimeEl) lastTimeEl.remove();
+  row.append(bubble, time);
+  body.appendChild(row);
+  msg.appendChild(body);
+  lastSender = sender; lastTime = t; lastTimeEl = time;
+  append(msg, mine);
+}
+
+function showTyping(bot) {
+  const box = $("typing");
+  box.textContent = "";
+  if (!bot) return;
+  const dots = el("span", "dots");
+  dots.append(el("i"), el("i"), el("i"));
+  box.append(dots, bot + "님이 입력 중");
+}
+
+function styled(bot, text) {
+  return styleOf[bot](text);
+}
+
+function ambient() {
+  const bot = nextBot();
+  const items = [{ bot, text: styled(bot, nextLine()) }];
+  if (chance(0.22)) items.push({ bot, text: pick(FOLLOWUPS), gap: rand(300, 800) });
+  if (chance(0.25)) {
+    const other = nextBot();
+    items.push({ bot: other, text: styled(other, pick(AGREES)), gap: rand(300, 900) });
+  }
+  if (chance(0.12)) {
+    for (let i = 0; i < 2; i++) {
+      const b = nextBot();
+      items.push({ bot: b, text: styled(b, nextLine()), gap: rand(200, 600) });
+    }
+  }
+  return items;
+}
+
+function replyFor(input) {
+  // 부정 표현을 용서 표현보다 먼저 확인
+  const order = [REPLIES[1], REPLIES[0], ...REPLIES.slice(2)];
+  const hit = order.find(r => r.re.test(input));
+  return hit ? hit.lines : DEFAULT_REPLIES;
+}
+
+function react(input) {
+  const called = BOTS.filter(b => input.includes(b));
+  const matched = replyFor(input);
+  const lines = [...matched].sort(() => Math.random() - 0.5);
+  const quiet = REPLIES[4].re.test(input);
+  const count = quiet ? 1 : (chance(0.4) ? 3 : chance(0.7) ? 2 : 1);
+  const speakers = called.length ? called.slice(0, 3) : [];
+  while (speakers.length < count) {
+    const b = nextBot();
+    if (!speakers.includes(b)) speakers.push(b);
+  }
+  const short = input.length > 24 ? input.slice(0, 24) + "…" : input;
+  const replies = speakers.map((bot, i) => {
+    const raw = called.includes(bot) && matched === DEFAULT_REPLIES ? pick(CALLED_REPLIES) : lines[i % lines.length];
+    return {
+      bot,
+      text: styled(bot, raw).replace("{me}", () => me),
+      mention: true,
+      quote: i === 0 ? short : "",
+      reply: true,
+      gap: i === 0 ? rand(500, 1100) : rand(400, 1300)
+    };
+  });
+  queue = [...replies, ...queue.filter(q => q.reply)].slice(0, 6);
+  quietUntil = quiet ? Date.now() + 10000 : 0;
+  if (running) step();
+}
+
+function step(delay) {
+  clearTimeout(timer);
+  showTyping(null);
+  if (!running) return;
+  if (queue.length === 0) {
+    const wait = Math.max(0, quietUntil - Date.now());
+    if (wait > 0) { timer = setTimeout(step, wait); return; }
+    queue = ambient();
+    queue[0].gap = delay ?? (chance(0.15) ? rand(3000, 5000) : rand(700, 2400));
+  }
+  const item = queue[0];
+  timer = setTimeout(() => {
+    showTyping(item.bot);
+    const typingTime = Math.min(1600, 250 + item.text.length * rand(20, 45));
+    timer = setTimeout(() => {
+      queue.shift();
+      showTyping(null);
+      addMessage(item.bot, item.text, { mention: item.mention, quote: item.quote });
+      step();
+    }, typingTime);
+  }, item.gap ?? 500);
+}
+
+$("join").addEventListener("submit", e => {
+  e.preventDefault();
+  const value = $("nickname").value.trim();
+  if (!value) return;
+  me = value;
+  $("join").classList.add("hidden");
+  $("room").classList.remove("hidden");
+  $("count").textContent = (BOTS.length + 1) + "명 참여 중";
+  append(el("div", "system", me + "님이 입장했습니다."), true);
+  $("text").focus();
+  const first = nextBot();
+  queue = [{ bot: first, text: styled(first, "{me}님 오셨습니까 저희가 정말 죄송합니다").replace("{me}", () => me), mention: true, reply: true, gap: 600 }];
+  step();
+});
+
+$("send").addEventListener("submit", e => {
+  e.preventDefault();
+  const value = $("text").value.trim();
+  if (!value) return;
+  addMessage(me, value, { mine: true });
+  $("text").value = "";
+  $("text").focus();
+  react(value);
+});
+
+$("toggle").addEventListener("click", () => {
+  running = !running;
+  $("toggle").textContent = running ? "자동 채팅 멈춤" : "자동 채팅 재개";
+  if (running) step(300);
+  else { clearTimeout(timer); showTyping(null); queue = []; }
+});
+</script>
+</body>
+</html>
+
